@@ -98,6 +98,8 @@ services:
       # Only the edge container reaches the dashboard: its X-Forwarded-For is trusted for rate limits.
       MUSE_DASHBOARD_TRUST_PROXY: "true"
       MUSE_SUPER_ADMIN_USER_ID: ${MUSE_SUPER_ADMIN_USER_ID:-}
+      # Owner, contact and tax data of the public pages; set it empty in .env to disable.
+      MUSE_LEGAL_DATA_URL: ${MUSE_LEGAL_DATA_URL-https://haxurus.com/piva.json}
     secrets:
       - dashboard_discord_client_secret
       - orchestrator_api_token

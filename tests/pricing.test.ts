@@ -20,6 +20,7 @@ import {
   type PublicInfo,
 } from '../src/dashboard/pricing.js';
 import DashboardServer from '../src/dashboard/server.js';
+import {loadedLegalData} from './legal-fixture.js';
 import SessionStore from '../src/dashboard/session-store.js';
 import OrchestratorServer from '../src/orchestrator/server.js';
 import {PLANS} from '../src/plans/plans.js';
@@ -71,7 +72,7 @@ const get = async (port: number, urlPath: string): Promise<{status: number; head
 const startDashboard = async (publicInfo: () => Promise<PublicInfo>) => {
   const auth = new DashboardAuth(config, {store: new SessionStore(config.sessionTtlMs), discord: {} as DiscordOAuthClient, isUserBlocked: async () => false});
   const orchestrator = {publicInfo: vi.fn(publicInfo)};
-  const server = new DashboardServer(config, {auth, orchestrator: orchestrator as unknown as OrchestratorClient});
+  const server = new DashboardServer(config, {auth, orchestrator: orchestrator as unknown as OrchestratorClient, legalData: await loadedLegalData()});
   await server.start();
   cleanups.push(async () => server.close());
   return {port: server.port!, orchestrator};

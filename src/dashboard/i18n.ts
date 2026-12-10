@@ -302,7 +302,6 @@ const it = {
     license: '(MIT).',
     navLabel: 'Link del sito',
     dashboard: 'Dashboard',
-    credits: 'Muse © 2026 · Fatto da Haxurus',
     tagline: 'discord music · self-hosted',
   },
   access: {
@@ -590,7 +589,6 @@ const en: Messages = {
     license: '(MIT).',
     navLabel: 'Site links',
     dashboard: 'Dashboard',
-    credits: 'Muse © 2026 · Made by Haxurus',
     tagline: 'discord music · self-hosted',
   },
   access: {

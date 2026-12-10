@@ -83,8 +83,8 @@ https://discord.com/oauth2/authorize?client_id=<APPLICATION_ID>&scope=bot+applic
 
 | Field | Value |
 | --- | --- |
-| Privacy policy | TODO: public URL of the privacy policy (what is stored: favorites, server settings, OAuth session in memory, retention of 30 days after leaving a server) |
-| Terms of service | TODO: public URL of the terms |
+| Privacy policy | `<MUSE_DASHBOARD_PUBLIC_URL>/en/privacy` (Italian: `/it/privacy`) |
+| Terms of service | `<MUSE_DASHBOARD_PUBLIC_URL>/en/terms` (Italian: `/it/terms`) |
 | Support server | TODO: permanent Discord invite to the support server |
 | Website | TODO: public dashboard URL (`MUSE_DASHBOARD_PUBLIC_URL`) |
 

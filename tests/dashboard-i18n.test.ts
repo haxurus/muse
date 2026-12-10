@@ -16,6 +16,8 @@ import {
 } from '../src/dashboard/i18n.js';
 import type OrchestratorClient from '../src/dashboard/orchestrator-client.js';
 import {homeStructuredData} from '../src/dashboard/seo.js';
+import {FALLBACK_LEGAL_DATA} from '../src/dashboard/legal-data.js';
+import {footerMarkup} from '../src/dashboard/legal-pages.js';
 import DashboardServer, {NEW_SERVER_ANCHOR} from '../src/dashboard/server.js';
 import SessionStore from '../src/dashboard/session-store.js';
 
@@ -155,7 +157,7 @@ describe('template substitution', () => {
     for (const file of ['home.html', 'index.html']) {
       const template = await readFile(new URL(`../dashboard/${file}`, import.meta.url), 'utf8');
       for (const locale of LOCALES) {
-        const html = renderPage(template, locale, '', {origin: PUBLIC_URL}, {structuredData: homeStructuredData(locale, PUBLIC_URL)});
+        const html = renderPage(template, locale, '', {origin: PUBLIC_URL}, {structuredData: homeStructuredData(locale, PUBLIC_URL), footerLegal: footerMarkup(FALLBACK_LEGAL_DATA, locale)});
         expect(html, `${file} ${locale}`).toContain(`<html lang="${locale}">`);
         // JSON-LD legitimately contains "}}" (nested objects); only the template text is checked.
         const templateText = html.replace(/<script type="application\/ld\+json">[^<]*<\/script>/u, '');

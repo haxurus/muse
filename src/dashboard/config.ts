@@ -1,4 +1,5 @@
 import {readFileSync} from 'node:fs';
+import {parseLegalDataUrl} from './legal-data.js';
 
 const readRequiredSecret = (path: string | undefined, label: string): string => {
   if (!path?.startsWith('/run/secrets/')) {
@@ -69,6 +70,8 @@ export type DashboardConfig = {
   orchestratorUrl: string;
   orchestratorToken: string;
   sessionTtlMs: number;
+  /** Owner, contact and tax data of the public pages (legal-data.ts); null disables reading it. */
+  legalDataUrl?: string | null;
   /** Discord user ID allowed to use the super console and bot invite links. */
   superAdminUserId?: string;
 };
@@ -114,6 +117,7 @@ export const loadDashboardConfig = (): DashboardConfig => {
       'Orchestrator token',
     ),
     sessionTtlMs: ttlHours * 60 * 60 * 1000,
+    legalDataUrl: parseLegalDataUrl(process.env.MUSE_LEGAL_DATA_URL),
     ...(superAdminUserId === undefined ? {} : {superAdminUserId}),
   };
 };

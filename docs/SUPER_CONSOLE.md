@@ -271,6 +271,8 @@ Headers: actor (required). Body: `{"tier": "FREE"|"TIER1"|"TIER2"|"TIER3", "bill
 
 #### Public contacts
 
+The dashboard sets them from the legal data file (DASHBOARD.md, "Legal pages and owner data"); the super console no longer has a form for them. The API stays for that sync and for the bots' closed-access DM.
+
 `PUT /v1/super/config` (actor required) with any of `contactEmail` (email, at most 200), `contactDiscord` (a username, or an https link, at most 200), `contactUrl` (https, at most 500) and `waitlistOpen` (boolean); an empty string clears a contact. `400 INVALID_CONFIG` otherwise; audited as `instance.config`. They are stored in `platform-settings.json` (`instance`) and published, with the live public coupons, by `GET /v1/public/info` (API token) for the pricing page: `{waitlistOpen, contacts: {email, discord, url}, promotions: [...]}`. The overview includes them as `config`.
 
 The overview adds `plan` to every guild (stored plan with note and coupon, plus `effectiveTier`), and `coupons` and `planCatalog` at the top level.

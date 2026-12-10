@@ -118,8 +118,8 @@ describe('crawler files', () => {
     expect(sitemap.status).toBe(200);
     expect(sitemap.headers['content-type']).toBe('application/xml; charset=utf-8');
     expect(sitemap.text).toBe(sitemapXml(PUBLIC_URL));
-    // Home and pricing page in every language.
-    expect(sitemap.text.match(/<url>/gu)).toHaveLength(LOCALES.length * 2);
+    // Home, pricing and the three legal pages in every language.
+    expect(sitemap.text.match(/<url>/gu)).toHaveLength(LOCALES.length * 5);
     for (const locale of LOCALES) {
       expect(sitemap.text).toContain(`<loc>${PUBLIC_URL}/${locale}/pricing</loc>`);
       expect(sitemap.text).toContain(`<loc>${PUBLIC_URL}/${locale}</loc>`);

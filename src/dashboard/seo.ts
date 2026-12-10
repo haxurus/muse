@@ -65,8 +65,8 @@ export const homeStructuredData = (locale: Locale, origin: string): string => {
   });
 };
 
-/** Indexable pages after the language prefix: the home page and the pricing page. */
-export const INDEXABLE_PAGES = ['', '/pricing'] as const;
+/** Indexable pages after the language prefix: home, pricing and the legal pages. */
+export const INDEXABLE_PAGES = ['', '/pricing', '/privacy', '/terms', '/legal'] as const;
 
 export const robotsTxt = (origin: string): string => [
   'User-agent: *',

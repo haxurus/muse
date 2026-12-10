@@ -4,8 +4,8 @@ import {DICTIONARIES, escapeHtml, localizedPath, type Locale, type Messages} fro
 /**
  * Server-rendered parts of the public pricing page (`/it/pricing`, `/en/pricing`), mirrored on
  * Sentinel's PricingView: plan cards with a monthly/yearly toggle, live public promotions, a full
- * comparison table, the contacts and the FAQ, plus JSON-LD. The plans come from the shared catalog;
- * contacts and promotions from the orchestrator (`GET /v1/public/info`).
+ * comparison table, the contacts and the FAQ, plus JSON-LD. The plans come from the shared catalog,
+ * promotions from the orchestrator (`GET /v1/public/info`) and contacts from the legal data file.
  */
 
 export type PublicContacts = {email: string | null; discord: string | null; url: string | null};
@@ -163,7 +163,7 @@ export const promotionBanners = (promotions: PublicPromotion[], locale: Locale):
   }).join('\n        ');
 };
 
-/** Contacts from the super console, plus GitHub issues (always listed, like Sentinel's ContactList). */
+/** Public contacts (the brand of the legal data file), plus GitHub issues (always listed, like Sentinel's ContactList). */
 export const contactList = (contacts: PublicContacts | null, locale: Locale): string => {
   const strings = text(locale);
   const item = (label: string, value: string) =>
@@ -233,11 +233,11 @@ export const pricingStructuredData = (locale: Locale, origin: string): string =>
 };
 
 /** Trusted markup for the pricing template; `info` is null when the orchestrator did not answer. */
-export const pricingMarkup = (locale: Locale, origin: string, info: PublicInfo | null): Record<string, string> => ({
+export const pricingMarkup = (locale: Locale, origin: string, info: PublicInfo | null, contacts: PublicContacts | null): Record<string, string> => ({
   planCards: planCards(locale),
   comparisonTable: comparisonTable(locale),
   promotions: info ? promotionBanners(info.promotions, locale) : '',
   pricingUnavailable: info ? '' : `<div class="notice notice-warn">${escapeHtml(text(locale).unavailable)}</div>`,
-  contactList: contactList(info?.contacts ?? null, locale),
+  contactList: contactList(contacts, locale),
   structuredData: pricingStructuredData(locale, origin),
 });
