@@ -6,6 +6,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- Read the owner, contact and tax data of the public pages from a public JSON file (`MUSE_LEGAL_DATA_URL`, default https://haxurus.com/piva.json) and add privacy (with cookie policy), terms and legal notice pages in Italian and English. The super console contacts form is replaced by this file.
+
 ## [2.11.8] - 2026-09-20
 
 - Retry stalled initial voice handshakes within a bounded wait, share concurrent joins, and report the failed network phase without exposing voice credentials.
