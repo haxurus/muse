@@ -14,6 +14,7 @@ import type {DashboardConfig} from '../src/dashboard/config.js';
 import type DiscordOAuthClient from '../src/dashboard/discord-oauth.js';
 import type OrchestratorClient from '../src/dashboard/orchestrator-client.js';
 import DashboardServer from '../src/dashboard/server.js';
+import {loadedLegalData} from './legal-fixture.js';
 import SessionStore from '../src/dashboard/session-store.js';
 import OrchestratorServer from '../src/orchestrator/server.js';
 
@@ -261,7 +262,7 @@ describe('dashboard access page', () => {
   it('explains closed access in both languages with the public contacts and noindex', async () => {
     const auth = new DashboardAuth(config, {store: new SessionStore(config.sessionTtlMs), discord: {} as DiscordOAuthClient, isUserBlocked: async () => false});
     const orchestrator = {publicInfo: vi.fn(async () => ({waitlistOpen: false, contacts, promotions: []}))};
-    const server = new DashboardServer(config, {auth, orchestrator: orchestrator as unknown as OrchestratorClient});
+    const server = new DashboardServer(config, {auth, orchestrator: orchestrator as unknown as OrchestratorClient, legalData: await loadedLegalData()});
     await server.start();
     cleanups.push(async () => server.close());
 

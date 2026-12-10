@@ -11,7 +11,9 @@ import {DICTIONARIES, LOCALES, Locale, escapeHtml, isLocale, localizedPath, pref
 import OrchestratorClient, {BlockKind, GuildSettingsUpdate, StatusChannelUpdate, SuperActor} from './orchestrator-client.js';
 import FixedWindowRateLimiter from './rate-limit.js';
 import {homeStructuredData, robotsTxt, sitemapXml} from './seo.js';
-import {contactList, pricingMarkup, type PublicInfo} from './pricing.js';
+import {contactList, pricingMarkup, type PublicContacts, type PublicInfo} from './pricing.js';
+import {LegalDataSource, type LegalData} from './legal-data.js';
+import {footerMarkup, isLegalDoc, legalPageMarkup, type LegalDoc} from './legal-pages.js';
 import type {DashboardSession} from './session-store.js';
 
 const STATIC_ROOT = path.join(process.cwd(), 'dashboard');
@@ -44,6 +46,8 @@ const PUBLIC_INFO_TTL_MS = 30_000;
 const PRICING_TEMPLATE = readFileSync(path.join(STATIC_ROOT, 'pricing.html'), 'utf8');
 /** "Access on request" page for anyone who is not the super admin (closed access). */
 const ACCESS_TEMPLATE = readFileSync(path.join(STATIC_ROOT, 'access.html'), 'utf8');
+/** Privacy, terms and legal notes (legal-pages.ts), rendered from the legal data. */
+const LEGAL_TEMPLATE = readFileSync(path.join(STATIC_ROOT, 'legal.html'), 'utf8');
 
 const TEMPLATES = {
   home: readFileSync(path.join(STATIC_ROOT, 'home.html'), 'utf8'),
@@ -221,13 +225,20 @@ const unauthorized = (): DashboardHttpError =>
 export type DashboardServerDependencies = {
   auth?: DashboardAuth;
   orchestrator?: OrchestratorClient;
+  legalData?: LegalDataSource;
 };
+
+/** Public contacts are the brand of the legal data file (never the legal owner). */
+const brandContacts = (data: LegalData): PublicContacts =>
+  ({email: data.brand.contactEmail, discord: data.brand.discord, url: data.brand.website});
 
 export default class DashboardServer {
   private server?: Server;
   private readonly auth: DashboardAuth;
   private readonly orchestrator: OrchestratorClient;
-  private readonly pages: Record<PageName, Record<Locale, Buffer>>;
+  private readonly legal: LegalDataSource;
+  /** Home and app pages, rendered again only when the legal data (footer) changes. */
+  private rendered?: {data: LegalData; pages: Record<PageName, Record<Locale, Buffer>>};
   /** Crawler files (robots.txt, sitemap.xml), generated from the public origin at startup. */
   private readonly crawlerFiles: Map<string, StaticAsset>;
   private publicInfoCache?: {at: number; info: PublicInfo};
@@ -240,22 +251,12 @@ export default class DashboardServer {
       isUserBlocked: async userId => this.orchestrator.isUserBlocked(userId),
     });
     this.rateLimiter = new FixedWindowRateLimiter();
+    this.legal = dependencies.legalData ?? new LegalDataSource(config.legalDataUrl ?? null);
+    this.legal.onLoad(data => {
+      void this.syncInstallContacts(data);
+    });
 
     const {origin} = config.publicUrl;
-    const render = (page: PageName): Record<Locale, Buffer> => {
-      const rendered: Partial<Record<Locale, Buffer>> = {};
-      for (const locale of LOCALES) {
-        const markup = {structuredData: homeStructuredData(locale, origin)};
-        rendered[locale] = Buffer.from(renderPage(TEMPLATES[page], locale, PAGE_PATHS[page], {origin}, markup), 'utf8');
-      }
-
-      return rendered as Record<Locale, Buffer>;
-    };
-
-    this.pages = {
-      home: render('home'),
-      app: render('app'),
-    };
     this.crawlerFiles = new Map([
       ['/robots.txt', {contentType: 'text/plain; charset=utf-8', body: Buffer.from(robotsTxt(origin), 'utf8'), cacheControl: IMAGE_CACHE}],
       ['/sitemap.xml', {contentType: 'application/xml; charset=utf-8', body: Buffer.from(sitemapXml(origin), 'utf8'), cacheControl: IMAGE_CACHE}],
@@ -268,6 +269,8 @@ export default class DashboardServer {
   }
 
   async start(): Promise<void> {
+    this.pages();
+    this.legal.current();
     this.server = createServer((request, response) => {
       void this.handle(request, response);
     });
@@ -300,6 +303,26 @@ export default class DashboardServer {
         resolve();
       });
     });
+  }
+
+  /** Home and app pages for the current legal data; a template error still fails at startup. */
+  private pages(data = this.legal.current()): Record<PageName, Record<Locale, Buffer>> {
+    if (this.rendered?.data !== data) {
+      const {origin} = this.config.publicUrl;
+      const render = (page: PageName): Record<Locale, Buffer> => {
+        const rendered: Partial<Record<Locale, Buffer>> = {};
+        for (const locale of LOCALES) {
+          const markup = {structuredData: homeStructuredData(locale, origin), footerLegal: footerMarkup(data, locale)};
+          rendered[locale] = Buffer.from(renderPage(TEMPLATES[page], locale, PAGE_PATHS[page], {origin}, markup), 'utf8');
+        }
+
+        return rendered as Record<Locale, Buffer>;
+      };
+
+      this.rendered = {data, pages: {home: render('home'), app: render('app')}};
+    }
+
+    return this.rendered.pages;
   }
 
   private async handle(request: IncomingMessage, response: ServerResponse): Promise<void> {
@@ -476,6 +499,34 @@ export default class DashboardServer {
     });
   }
 
+  /**
+   * The bots' closed-access DM lists the orchestrator's contacts, and the orchestrator has no
+   * internet access: after each good read of the legal data the dashboard copies the brand
+   * contacts there (only when they differ), as the super admin, labelled "piva.json" in the audit.
+   */
+  private async syncInstallContacts(data: LegalData): Promise<void> {
+    const actorId = this.config.superAdminUserId;
+    if (actorId === undefined) {
+      return;
+    }
+
+    const wanted = brandContacts(data);
+    const current = (await this.publicInfo())?.contacts;
+    if (current?.email === wanted.email && current.discord === wanted.discord && current.url === wanted.url) {
+      return;
+    }
+
+    try {
+      await this.orchestrator.superSetConfig(
+        {contactEmail: wanted.email ?? '', contactDiscord: wanted.discord ?? '', contactUrl: wanted.url ?? ''},
+        {userId: actorId, username: 'piva.json'},
+      );
+      this.publicInfoCache = undefined;
+    } catch (error: unknown) {
+      console.warn(`Could not copy the public contacts to the orchestrator: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  }
+
   /** Contacts and promotions for the pricing page; null when the orchestrator does not answer. */
   private async publicInfo(): Promise<PublicInfo | null> {
     const cached = this.publicInfoCache;
@@ -495,22 +546,37 @@ export default class DashboardServer {
   /** The public pricing page (indexable), rendered with the live contacts and promotions. */
   private async sendPricing(response: ServerResponse, locale: Locale): Promise<void> {
     const {origin} = this.config.publicUrl;
-    const html = renderPage(PRICING_TEMPLATE, locale, '/pricing', {origin}, pricingMarkup(locale, origin, await this.publicInfo()));
+    const legal = this.legal.current();
+    const html = renderPage(PRICING_TEMPLATE, locale, '/pricing', {origin}, {
+      ...pricingMarkup(locale, origin, await this.publicInfo(), brandContacts(legal)),
+      footerLegal: footerMarkup(legal, locale),
+    });
     send(response, 200, HTML, Buffer.from(html, 'utf8'), {'cache-control': NO_STORE, 'content-language': locale});
   }
 
   private async sendAccess(response: ServerResponse, locale: Locale): Promise<void> {
     const {origin} = this.config.publicUrl;
     const info = await this.publicInfo();
+    const legal = this.legal.current();
     const html = renderPage(ACCESS_TEMPLATE, locale, '/access', {origin}, {
-      contactList: contactList(info?.contacts ?? null, locale),
+      contactList: contactList(brandContacts(legal), locale),
+      footerLegal: footerMarkup(legal, locale),
       accessUnavailable: info ? '' : `<div class="notice notice-warn">${escapeHtml(DICTIONARIES[locale].access.unavailable)}</div>`,
     });
     send(response, 200, HTML, Buffer.from(html, 'utf8'), {'cache-control': NO_STORE, 'content-language': locale, ...NOINDEX});
   }
 
+  private sendLegal(response: ServerResponse, doc: LegalDoc, locale: Locale): void {
+    const legal = this.legal.current();
+    const html = renderPage(LEGAL_TEMPLATE, locale, `/${doc}`, {origin: this.config.publicUrl.origin}, {
+      ...legalPageMarkup(doc, legal, locale),
+      footerLegal: footerMarkup(legal, locale),
+    });
+    send(response, 200, HTML, Buffer.from(html, 'utf8'), {'cache-control': NO_STORE, 'content-language': locale});
+  }
+
   private sendPage(response: ServerResponse, page: PageName, locale: Locale): void {
-    send(response, 200, HTML, this.pages[page][locale], {
+    send(response, 200, HTML, this.pages()[page][locale], {
       'cache-control': NO_STORE,
       'content-language': locale,
       ...(page === 'home' ? {} : NOINDEX),
@@ -579,6 +645,11 @@ export default class DashboardServer {
 
     if (isAppRoute(rest)) {
       this.sendPage(response, 'app', locale);
+      return true;
+    }
+
+    if (rest.length === 1 && isLegalDoc(rest[0])) {
+      this.sendLegal(response, rest[0], locale);
       return true;
     }
 
